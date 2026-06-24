@@ -10,7 +10,7 @@ exports.setPrice = async (req, res, next) => {
 
     price = Number(price);
     if (!price || isNaN(price) || price <= 0) {
-      return res.status(400).json({ message: "Price must be a valid number" });
+      return res.status(400).json({ message: "price should a valid number" });
     }
 
     if (!memoryStore.isDbConnected(mongoose)) {
@@ -116,7 +116,7 @@ exports.getPriceHistory = async (req, res, next) => {
       return res.json(memoryStore.getPriceHistory());
     }
 
-    const DEFAULT_PRICE = 25;
+    const DEFAULT_PRICE = 50;
 
     const prices = await BottlePrice.find().sort({ effective_from: -1 });
 
@@ -124,7 +124,7 @@ exports.getPriceHistory = async (req, res, next) => {
       price: DEFAULT_PRICE,
       effective_from: null,
       status: "DEFAULT",
-      message: "System default price",
+      message: "this is default price",
     };
 
     if (prices.length === 0) {
