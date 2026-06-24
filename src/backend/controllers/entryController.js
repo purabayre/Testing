@@ -29,24 +29,19 @@ const validateBottleCount = (bottle_count, res) => {
   }
 
   if (!Number.isInteger(bottle_count)) {
-    res
-      .status(400)
-      .json({ message: "Bottle count must be whole number" });
+    res.status(400).json({ message: "Bottle count must be whole number" });
     return false;
   }
 
   if (bottle_count <= 0) {
-    res
-      .status(400)
-      .json({ message: "negative bottles are not allowed" });
+    res.status(400).json({ message: "negative bottles are not allowed" });
     return false;
   }
 
   return true;
 };
 
-const isUsingMemoryStore = () =>
-  !memoryStore.isDbConnected(mongoose);
+const isUsingMemoryStore = () => !memoryStore.isDbConnected(mongoose);
 
 // ================= ADD =================
 
@@ -178,21 +173,12 @@ exports.getMonthlyEntries = async (req, res) => {
     }
 
     if (isUsingMemoryStore()) {
-      const entries = memoryStore.getEntriesByMonth(
-        monthNum,
-        yearNum,
-      );
+      const entries = memoryStore.getEntriesByMonth(monthNum, yearNum);
 
-      const summary = memoryStore.getSummary(
-        monthNum,
-        yearNum,
-      );
+      const summary = memoryStore.getSummary(monthNum, yearNum);
 
       const paginatedEntries = shouldPaginate
-        ? entries.slice(
-            (pageNum - 1) * limitNum,
-            pageNum * limitNum,
-          )
+        ? entries.slice((pageNum - 1) * limitNum, pageNum * limitNum)
         : entries;
 
       const response = {
@@ -212,9 +198,7 @@ exports.getMonthlyEntries = async (req, res) => {
           page: pageNum,
           limit: limitNum,
           total_entries: entries.length,
-          total_pages: Math.ceil(
-            entries.length / limitNum,
-          ),
+          total_pages: Math.ceil(entries.length / limitNum),
         };
       }
 
@@ -237,18 +221,13 @@ exports.getMonthlyEntries = async (req, res) => {
         .limit(limitNum);
     }
 
-    const [entries, allEntriesCount, summaryEntries] =
-      await Promise.all([
-        entriesQuery,
-        shouldPaginate
-          ? BottleEntry.countDocuments(query)
-          : null,
-        shouldPaginate
-          ? BottleEntry.find(query)
-              .select("bottle_count amount")
-              .lean()
-          : null,
-      ]);
+    const [entries, allEntriesCount, summaryEntries] = await Promise.all([
+      entriesQuery,
+      shouldPaginate ? BottleEntry.countDocuments(query) : null,
+      shouldPaginate
+        ? BottleEntry.find(query).select("bottle_count amount").lean()
+        : null,
+    ]);
 
     let total_bottles = 0;
     let total_amount = 0;
@@ -279,9 +258,7 @@ exports.getMonthlyEntries = async (req, res) => {
         page: pageNum,
         limit: limitNum,
         total_entries: allEntriesCount,
-        total_pages: Math.ceil(
-          allEntriesCount / limitNum,
-        ),
+        total_pages: Math.ceil(allEntriesCount / limitNum),
       };
     }
 
@@ -304,10 +281,7 @@ exports.updateEntry = async (req, res) => {
     }
 
     if (isUsingMemoryStore()) {
-      const updated = memoryStore.updateEntry(
-        id,
-        bottle_count,
-      );
+      const updated = memoryStore.updateEntry(id, bottle_count);
 
       if (!updated) {
         return res.status(404).json({
@@ -341,10 +315,7 @@ exports.updateEntry = async (req, res) => {
       { new: true },
     );
 
-    await updateMonthlySummary(
-      updated.month,
-      updated.year,
-    );
+    await updateMonthlySummary(updated.month, updated.year);
 
     return res.json({
       message: "Entry updated",
@@ -387,15 +358,9 @@ exports.deleteEntry = async (req, res) => {
     await BottleEntry.findByIdAndDelete(id);
 
     try {
-      await updateMonthlySummary(
-        entry.month,
-        entry.year,
-      );
+      await updateMonthlySummary(entry.month, entry.year);
     } catch (summaryErr) {
-      console.error(
-        "Monthly summary update failed after delete:",
-        summaryErr,
-      );
+      console.error("Monthly summary update failed after delete:", summaryErr);
     }
 
     return res.json({

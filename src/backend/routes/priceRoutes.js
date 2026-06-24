@@ -1,11 +1,16 @@
 const express = require("express");
 const router = express.Router();
 
-const priceController = require("../controllers/priceController");
+const {
+  setPrice,
+  getCurrentPrice,
+  getPriceHistory,
+} = require("../controllers/priceController");
+
 const { generalLimiter } = require("../middleware/rateLimiter");
 
-router.post("/set", generalLimiter, priceController.setPrice);
-router.get("/current", generalLimiter, priceController.getCurrentPrice);
-router.get("/history", generalLimiter, priceController.getPriceHistory);
+router.post("/set", generalLimiter, setPrice);
+router.get("/current", generalLimiter, getCurrentPrice);
+router.get("/history", generalLimiter, getPriceHistory);
 
 module.exports = router;

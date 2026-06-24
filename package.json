@@ -2,6 +2,19 @@
   "name": "water-bottle-tracker-system",
   "version": "0.0.0",
   "private": true,
+  "description": "A full-stack water bottle tracking app with:",
+  "homepage": "https://github.com/purabayre/Office-water-bottle-tracker-system-#readme",
+  "bugs": {
+    "url": "https://github.com/purabayre/Office-water-bottle-tracker-system-/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/purabayre/Office-water-bottle-tracker-system-.git"
+  },
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
   "scripts": {
     "dev": "node scripts/dev.js",
     "dev:backend": "npm run dev --prefix src/backend",
