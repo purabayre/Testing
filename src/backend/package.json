@@ -2,6 +2,9 @@
   "name": "water-bottle-tracker-backend",
   "version": "0.0.0",
   "private": true,
+  "description": "",
+  "license": "ISC",
+  "author": "",
   "type": "commonjs",
   "main": "server.js",
   "scripts": {
