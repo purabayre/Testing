@@ -4,8 +4,53 @@ const { updateMonthlySummary } = require("../services/summaryService");
 const memoryStore = require("../services/memoryStore");
 const mongoose = require("mongoose");
 
-// ADD
-exports.addEntry = async (req, res, next) => {
+const DEFAULT_PRICE = 5;
+
+// ================= HELPERS =================
+
+const formatEntry = (entry) => {
+  const formatted = {
+    ...entry.toObject(),
+    id: entry._id.toString(),
+  };
+
+  delete formatted._id;
+  delete formatted.__v;
+  delete formatted.createdAt;
+  delete formatted.updatedAt;
+
+  return formatted;
+};
+
+const validateBottleCount = (bottle_count, res) => {
+  if (bottle_count === undefined) {
+    res.status(400).json({ message: "Bottle Count is required" });
+    return false;
+  }
+
+  if (!Number.isInteger(bottle_count)) {
+    res
+      .status(400)
+      .json({ message: "Bottle count must be whole number" });
+    return false;
+  }
+
+  if (bottle_count <= 0) {
+    res
+      .status(400)
+      .json({ message: "negative bottles are not allowed" });
+    return false;
+  }
+
+  return true;
+};
+
+const isUsingMemoryStore = () =>
+  !memoryStore.isDbConnected(mongoose);
+
+// ================= ADD =================
+
+exports.addEntry = async (req, res) => {
   try {
     const { date, bottle_count } = req.body;
 
@@ -21,23 +66,11 @@ exports.addEntry = async (req, res, next) => {
 
     entryDate.setUTCHours(0, 0, 0, 0);
 
-    if (bottle_count === undefined) {
-      return res.status(400).json({ message: "Bottle Count is required" });
+    if (!validateBottleCount(bottle_count, res)) {
+      return;
     }
 
-    if (!Number.isInteger(bottle_count)) {
-      return res
-        .status(400)
-        .json({ message: "Bottle count must be whole number" });
-    }
-
-    if (bottle_count <= 0) {
-      return res
-        .status(400)
-        .json({ message: "negative bottles are not allowed" });
-    }
-
-    if (!memoryStore.isDbConnected(mongoose)) {
+    if (isUsingMemoryStore()) {
       const saved = memoryStore.addEntry({ date, bottle_count });
 
       if (!saved) {
@@ -56,6 +89,7 @@ exports.addEntry = async (req, res, next) => {
     }
 
     const existing = await BottleEntry.findOne({ date });
+
     if (existing) {
       return res
         .status(400)
@@ -66,40 +100,26 @@ exports.addEntry = async (req, res, next) => {
       effective_from: -1,
     });
 
-    const DEFAULT_PRICE = 5;
     const price = priceData?.price ?? DEFAULT_PRICE;
 
     const month = entryDate.getUTCMonth() + 1;
     const year = entryDate.getUTCFullYear();
-
     const amount = bottle_count * price;
 
-    const newEntry = new BottleEntry({
+    const saved = await new BottleEntry({
       date,
       bottle_count,
       price_per_bottle: price,
       amount,
       month,
       year,
-    });
-
-    const saved = await newEntry.save();
+    }).save();
 
     await updateMonthlySummary(month, year);
 
-    const formatted = {
-      ...saved.toObject(),
-      id: saved._id.toString(),
-    };
-
-    delete formatted._id;
-    delete formatted.__v;
-    delete formatted.createdAt;
-    delete formatted.updatedAt;
-
     return res.json({
       message: "Entry added",
-      data: formatted,
+      data: formatEntry(saved),
     });
   } catch (err) {
     console.error(err);
@@ -107,8 +127,9 @@ exports.addEntry = async (req, res, next) => {
   }
 };
 
-// MONTHLY ENTRIES
-exports.getMonthlyEntries = async (req, res, next) => {
+// ================= MONTHLY ENTRIES =================
+
+exports.getMonthlyEntries = async (req, res) => {
   try {
     const { month, year, page, limit } = req.query;
 
@@ -156,11 +177,22 @@ exports.getMonthlyEntries = async (req, res, next) => {
       }
     }
 
-    if (!memoryStore.isDbConnected(mongoose)) {
-      const entries = memoryStore.getEntriesByMonth(monthNum, yearNum);
-      const summary = memoryStore.getSummary(monthNum, yearNum);
+    if (isUsingMemoryStore()) {
+      const entries = memoryStore.getEntriesByMonth(
+        monthNum,
+        yearNum,
+      );
+
+      const summary = memoryStore.getSummary(
+        monthNum,
+        yearNum,
+      );
+
       const paginatedEntries = shouldPaginate
-        ? entries.slice((pageNum - 1) * limitNum, pageNum * limitNum)
+        ? entries.slice(
+            (pageNum - 1) * limitNum,
+            pageNum * limitNum,
+          )
         : entries;
 
       const response = {
@@ -180,7 +212,9 @@ exports.getMonthlyEntries = async (req, res, next) => {
           page: pageNum,
           limit: limitNum,
           total_entries: entries.length,
-          total_pages: Math.ceil(entries.length / limitNum),
+          total_pages: Math.ceil(
+            entries.length / limitNum,
+          ),
         };
       }
 
@@ -203,13 +237,18 @@ exports.getMonthlyEntries = async (req, res, next) => {
         .limit(limitNum);
     }
 
-    const [entries, allEntriesCount, summaryEntries] = await Promise.all([
-      entriesQuery,
-      shouldPaginate ? BottleEntry.countDocuments(query) : null,
-      shouldPaginate
-        ? BottleEntry.find(query).select("bottle_count amount").lean()
-        : null,
-    ]);
+    const [entries, allEntriesCount, summaryEntries] =
+      await Promise.all([
+        entriesQuery,
+        shouldPaginate
+          ? BottleEntry.countDocuments(query)
+          : null,
+        shouldPaginate
+          ? BottleEntry.find(query)
+              .select("bottle_count amount")
+              .lean()
+          : null,
+      ]);
 
     let total_bottles = 0;
     let total_amount = 0;
@@ -240,7 +279,9 @@ exports.getMonthlyEntries = async (req, res, next) => {
         page: pageNum,
         limit: limitNum,
         total_entries: allEntriesCount,
-        total_pages: Math.ceil(allEntriesCount / limitNum),
+        total_pages: Math.ceil(
+          allEntriesCount / limitNum,
+        ),
       };
     }
 
@@ -251,33 +292,27 @@ exports.getMonthlyEntries = async (req, res, next) => {
   }
 };
 
-// UPDATE
-exports.updateEntry = async (req, res, next) => {
+// ================= UPDATE =================
+
+exports.updateEntry = async (req, res) => {
   try {
     const { id } = req.params;
     const { bottle_count } = req.body;
 
-    if (bottle_count === undefined) {
-      return res.status(400).json({ message: "Bottle Count is required" });
+    if (!validateBottleCount(bottle_count, res)) {
+      return;
     }
 
-    if (!Number.isInteger(bottle_count)) {
-      return res
-        .status(400)
-        .json({ message: "Bottle count must be whole number" });
-    }
-
-    if (bottle_count <= 0) {
-      return res
-        .status(400)
-        .json({ message: "negative bottles are not allowed" });
-    }
-
-    if (!memoryStore.isDbConnected(mongoose)) {
-      const updated = memoryStore.updateEntry(id, bottle_count);
+    if (isUsingMemoryStore()) {
+      const updated = memoryStore.updateEntry(
+        id,
+        bottle_count,
+      );
 
       if (!updated) {
-        return res.status(404).json({ message: "Entry not found" });
+        return res.status(404).json({
+          message: "Entry not found",
+        });
       }
 
       return res.json({
@@ -292,35 +327,28 @@ exports.updateEntry = async (req, res, next) => {
     const entry = await BottleEntry.findById(id);
 
     if (!entry) {
-      return res.status(404).json({ message: "Entry not found" });
+      return res.status(404).json({
+        message: "Entry not found",
+      });
     }
-
-    const newAmount = bottle_count * entry.price_per_bottle;
 
     const updated = await BottleEntry.findByIdAndUpdate(
       id,
       {
         bottle_count,
-        amount: newAmount,
+        amount: bottle_count * entry.price_per_bottle,
       },
       { new: true },
     );
 
-    await updateMonthlySummary(updated.month, updated.year);
-
-    const formatted = {
-      ...updated.toObject(),
-      id: updated._id.toString(),
-    };
-
-    delete formatted._id;
-    delete formatted.__v;
-    delete formatted.createdAt;
-    delete formatted.updatedAt;
+    await updateMonthlySummary(
+      updated.month,
+      updated.year,
+    );
 
     return res.json({
       message: "Entry updated",
-      data: formatted,
+      data: formatEntry(updated),
     });
   } catch (err) {
     console.error(err);
@@ -328,36 +356,51 @@ exports.updateEntry = async (req, res, next) => {
   }
 };
 
-// DELETE
-exports.deleteEntry = async (req, res, next) => {
+// ================= DELETE =================
+
+exports.deleteEntry = async (req, res) => {
   try {
     const { id } = req.params;
 
-    if (!memoryStore.isDbConnected(mongoose)) {
+    if (isUsingMemoryStore()) {
       const deleted = memoryStore.deleteEntry(id);
 
       if (!deleted) {
-        return res.status(404).json({ message: "Entry not found" });
+        return res.status(404).json({
+          message: "Entry not found",
+        });
       }
 
-      return res.json({ message: "Entry deleted successfully" });
+      return res.json({
+        message: "Entry deleted successfully",
+      });
     }
 
     const entry = await BottleEntry.findById(id);
 
     if (!entry) {
-      return res.status(404).json({ message: "Entry not found" });
+      return res.status(404).json({
+        message: "Entry not found",
+      });
     }
 
     await BottleEntry.findByIdAndDelete(id);
 
     try {
-      await updateMonthlySummary(entry.month, entry.year);
+      await updateMonthlySummary(
+        entry.month,
+        entry.year,
+      );
     } catch (summaryErr) {
-      console.error("Monthly summary update failed after delete:", summaryErr);
+      console.error(
+        "Monthly summary update failed after delete:",
+        summaryErr,
+      );
     }
 
-    return res.json({ message: "Entry deleted successfully" });
+    return res.json({
+      message: "Entry deleted successfully",
+    });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ message: "server error" });
