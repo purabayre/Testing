@@ -1,5 +1,7 @@
 const baseURL =
-  import.meta.env.VITE_API_BASE_URL?.toString() || "http://localhost:3000/api";
+  import.meta.env.VITE_API_BASE_URL?.toString() ||
+  "http://localhost:5000/api" ||
+  "http://localhost:3000/api";
 
 const request = async (method, path, body) => {
   const response = await fetch(`${baseURL}${path}`, {
