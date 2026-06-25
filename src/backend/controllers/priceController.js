@@ -88,7 +88,7 @@ exports.getCurrentPrice = async (req, res, next) => {
     if (!price) {
       return res.json({
         currentPrice: {
-          price: 30.0,
+          price: 20.0,
           effective_from: null,
           status: "DEFAULT",
         },
@@ -116,7 +116,7 @@ exports.getPriceHistory = async (req, res, next) => {
       return res.json(memoryStore.getPriceHistory());
     }
 
-    const DEFAULT_PRICE = 30;
+    const DEFAULT_PRICE = 20;
 
     const prices = await BottlePrice.find().sort({ effective_from: -1 });
 
@@ -146,6 +146,6 @@ exports.getPriceHistory = async (req, res, next) => {
     res.json(result);
   } catch (err) {
     console.log(err);
-    res.status(500).send("SERVER ERROR");
+    res.status(500).send("server error");
   }
 };
