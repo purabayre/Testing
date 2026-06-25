@@ -88,7 +88,7 @@ exports.getCurrentPrice = async (req, res, next) => {
     if (!price) {
       return res.json({
         currentPrice: {
-          price: 20.0,
+          price: 5.0,
           effective_from: null,
           status: "DEFAULT",
         },
@@ -116,7 +116,7 @@ exports.getPriceHistory = async (req, res, next) => {
       return res.json(memoryStore.getPriceHistory());
     }
 
-    const DEFAULT_PRICE = 20;
+    const DEFAULT_PRICE = 5;
 
     const prices = await BottlePrice.find().sort({ effective_from: -1 });
 
